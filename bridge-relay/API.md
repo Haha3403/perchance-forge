@@ -40,3 +40,4 @@ và lệnh — không cần dò lệnh.
 | `delete` | `path` | `{path,deleted}` — chỉ thư mục whitelist |
 | `launch` | `game` (tên thư mục trong `converted/`) | `{launched}` |
 | `stop` | — | `{stopped:true}` |
+| `term` / `terminal` | `cmd` (lệnh shell trong workspace, ví dụ `"ls"`) | `{ok, cmd, cwd, stdout, stderr, exitCode, truncated}` — CWD = thư mục emulator (`converted/`, `studio/`), tối đa 15 s / 64 KiB, chặn `..`, đường dẫn tuyệt đối và lệnh `su`/`pm`/`am` |

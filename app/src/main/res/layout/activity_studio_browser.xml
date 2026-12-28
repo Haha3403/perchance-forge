@@ -204,6 +204,20 @@
                 android:textAllCaps="false"
                 android:textColor="#CFD8DC"
                 android:textSize="10sp" />
+
+            <Button
+                android:id="@+id/btn_hud_term"
+                android:layout_width="wrap_content"
+                android:layout_height="28dp"
+                android:layout_marginStart="3dp"
+                android:backgroundTint="#00695C"
+                android:minWidth="0dp"
+                android:paddingStart="7dp"
+                android:paddingEnd="7dp"
+                android:text="TERM"
+                android:textAllCaps="false"
+                android:textColor="@android:color/white"
+                android:textSize="10sp" />
         </LinearLayout>
 
         <ProgressBar

@@ -21,8 +21,8 @@ android {
         applicationId = "io.github.haha3403.perchanceforge"
         minSdk = libs.versions.minSdk.get().toInt()
         targetSdk = libs.versions.targetSdk.get().toInt()
-        versionCode = 1
-        versionName = "1.0.0-forge"
+        versionCode = 2
+        versionName = "1.1.0-forge"
         resValue("string", "app_name", "Perchance Forge X")
         vectorDrawables.useSupportLibrary = true
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
@@ -174,7 +174,7 @@ androidComponents {
         val baseName = if (variant.flavorName == "midlet") {
             "$midletArchivesBaseName-"
         } else {
-            "J2ME_Forge_VN-"
+            "Perchance_Forge_X-"
         }
         variant.outputs.forEach { output ->
             val versionNameProvider = output.versionName

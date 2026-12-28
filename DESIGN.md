@@ -26,9 +26,11 @@ Môi trường Android mới, **độc lập hoàn toàn** với `com.perchances
 |---|---|
 | Termux đầy đủ (`termux-app` + `termux-packages` + proot-distro) | Quá đồ sộ (~1000 gói, NDK, rootfs), dễ lỗi trên APK đang chạy song song → **loại** |
 | CheerpJ / v86 trong WebView | Không chạy online game J2ME ổn định, hay hỏng cầu nối → **loại** |
-| **Termux `terminal-emulator` + `terminal-view` + `/system/bin/sh` (PTY)** | ~2–3 MiB, pure Java/Kotlin, không root, dùng `sh`/`toybox` có sẵn trên Android → **chọn** |
+| **`ForgeTerminal` (Java thuần) + `/system/bin/sh` + `unzip`/`zip` Java** | ~0 MiB phụ thuộc, không root, không JITPack, dùng `sh`/`toybox` có sẵn; chạy cả lệnh đơn lẫn `sh <script>`, an toàn thư mục → **chọn** |
 
-Phạm vi terminal Phase 2: `ls`, `cat`, `cp`, `mv`, `rm`, `mkdir`, `unzip`, `zip`, `grep`, `sh <script>`, `help`, `pwd`, `clear`, `term` (gọi từ AI Bridge). CWD = `<filesDir>/workspace`, không thoát ra ngoài thư mục app.
+Phạm vi terminal Phase 2: `ls`, `cat`, `cp`, `mv`, `rm`, `mkdir`, `unzip`, `zip`, `grep`, `head`, `tail`, `sh <script>`, `help`, `pwd`, `clear`, `echo`, `find`, `wc`, `touch`, `stat`, `sort`, `uniq`, `cut`, `tr`, `term` (gọi từ AI Bridge).
+
+**Điều chỉnh thiết kế (Phase 2)**: CWD = `Config.getEmulatorDir()` (nơi có `converted/`, `studio/`, `studio_inbox/`), KHÔNG phải `<filesDir>/workspace` — nếu không `term{cmd:"ls"}` sẽ không thấy `converted/` và `studio/`. Mọi path tương đối được chuẩn hóa và kiểm tra canonical nằm trong CWD; chặn path tuyệt đối, `..`, ký tự điều khiển shell (`; & | $ \` < > \`), lệnh `su`/`pm`/`am`; giới hạn 15 s / 64 KiB output. Không kéo `terminal-emulator`/`terminal-view` để tránh phụ thuộc JITPack và giữ APK gọn.
 
 ## 4. Kiến trúc
 ```
@@ -53,10 +55,8 @@ Phạm vi terminal Phase 2: `ls`, `cat`, `cp`, `mv`, `rm`, `mkdir`, `unzip`, `zi
 3. Workflow `build-apk` chạy xanh, đính kèm APK tải được tại GitHub Releases.
 4. Không có `cubgx`, mật khẩu hay token nào xuất hiện trong mã nguồn repo.
 
-## 7. Chi tiết Phase 2 — Terminal nhẹ (sau khi Phase 1 test xong)
-- **Thư viện**: `com.termux.terminal:terminal-emulator` + `com.termux.terminal:terminal-view` (JITPack), bỏ `termux-app`, `termux-packages`, `proot-distro`.
-- **PTY**: `android.system.Os.openpty()` (API 26+) hoặc `ProcessBuilder("/system/bin/sh")` với stdin/stdout/stderr nối tới `TerminalSession`; CWD = `context.getFilesDir()/workspace`.
-- **Lệnh cho phép**: `pwd`, `ls`, `cat`, `mkdir`, `cp`, `mv`, `rm`, `unzip`, `zip`, `grep`, `head`, `tail`, `sh <file>`, `clear`, `help` — chặn `..` vượt workspace, chặn `su`/`pm install`/`am` tránh xung đột app đang cài.
-- **Bridge**: thêm `cmd.type = "term"` nhận `{cmd}` → trả `{stdout, stderr, exitCode}`; giới hạn 64 KiB/output và 15 s/lệnh.
-- **UI**: tab `Terminal` trong `StudioBrowserActivity` (không chiếm góc nhìn người dùng khi AI gõ lệnh).
-- **Nghiệm thu**: `term{cmd:"ls"}` thấy `converted/`, `studio/`; `term{cmd:"unzip ..."}` giải nén được zip game; không tăng RAM heap quá 10 MiB.
+## 7. Chi tiết Phase 2 — Terminal nhẹ (mã đã viết xong, chờ push + build)
+- **Lớp mới**: `ForgeTerminal.java` (chạy lệnh, sandbox path, `unzip`/`zip` Java đề phòng thiết bị thiếu toybox unzip) + `ForgeTerminalDialog.java` (hộp thoại TERM trên máy).
+- **Tích hợp**: `StudioBridgeServer` thêm `/term` (cùng nhóm quyền File Write & Controller Lease) và alias autopilot `term`/`terminal`; `StudioBrowserActivity` thêm nút `TERM` trên HUD và mục "Terminal" trong menu popup; `bridge-relay/API.md` + `worker.js` cập nhật `cmd.type = "term"`.
+- **Giao thức**: `cmd.type = "term"` với `{cmd}` → `{ok, cmd, cwd, stdout, stderr, exitCode, truncated}`; giới hạn 64 KiB/output và 15 s/lệnh.
+- **Nghiệm thu**: `term{cmd:"ls"}` thấy `converted/`, `studio/`; `term{cmd:"unzip ..."}` giải nén được zip game; `term{cmd:"sh studio/.../x.sh"}` chạy script; không tăng RAM heap quá 10 MiB.

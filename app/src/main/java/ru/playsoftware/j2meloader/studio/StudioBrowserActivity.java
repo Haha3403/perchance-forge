@@ -518,9 +518,10 @@ public class StudioBrowserActivity extends BaseActivity implements StudioCoordin
 		android.widget.PopupMenu m = new android.widget.PopupMenu(this, anchor);
 		String[] names = {"Tải lại trang", "Chuyển sang game", "Cấp quyền cho trang", "Bảng điều khiển",
 				"Mục tiêu", "Nhóm AI", "Thông báo & phê duyệt: " + btnHudNotices.getText(), "Màn đen",
-				"RAM / hệ thống", "Hiện/ẩn thanh địa chỉ", "Xem lỗi crash"};
+				"Terminal", "RAM / hệ thống", "Hiện/ẩn thanh địa chỉ", "Xem lỗi crash"};
 		int[] ids = {R.id.btn_web_reload, R.id.btn_switch_game, R.id.btn_site_auth, R.id.btn_studio_panel,
-				R.id.btn_hud_goal, R.id.btn_hud_team, R.id.btn_hud_notices, R.id.btn_hud_blackout, -1, 0, -2};
+				R.id.btn_hud_goal, R.id.btn_hud_team, R.id.btn_hud_notices, R.id.btn_hud_blackout,
+				R.id.btn_hud_term, -1, 0, -2};
 		for (int i = 0; i < names.length; i++) m.getMenu().add(0, i, i, names[i]);
 		m.setOnMenuItemClickListener(item -> {
 			int id = ids[item.getItemId()];
@@ -1335,6 +1336,7 @@ public class StudioBrowserActivity extends BaseActivity implements StudioCoordin
 		btnHudTeam.setOnClickListener(v -> StudioTeamDialogs.showTeamAndLocksDialog(this, teamHostActions));
 		btnHudNotices.setOnClickListener(v -> StudioTeamDialogs.showNoticesAndApprovalsDialog(this, teamHostActions));
 		findViewById(R.id.btn_hud_blackout).setOnClickListener(v -> enterBlackout());
+		findViewById(R.id.btn_hud_term).setOnClickListener(v -> ForgeTerminalDialog.show(this));
 
 		btnEmergencyStop.setOnClickListener(v -> {
 			StudioBridgeServer server = StudioBridgeServer.getInstance(this);

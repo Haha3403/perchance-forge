@@ -59,8 +59,8 @@ jobs:
         run: |
           TAG="forge-apk-run-${GITHUB_RUN_ID}-1"
           gh release create "$TAG" Perchance-Forge-X.apk --target "$GITHUB_SHA" \
-            --title "Perchance Forge X (Phase 1, run $GITHUB_RUN_ID)" \
-            --notes "New identity io.github.haha3403.perchanceforge + fresh signing key. Phase 1 baseline." || \
+            --title "Perchance Forge X (Phase 2, run $GITHUB_RUN_ID)" \
+            --notes "Phase 2: lightweight ForgeTerminal (term command + TERM HUD button), whitelisted commands, confined to emulator workspace. versionCode 2." || \
           gh release upload "$TAG" Perchance-Forge-X.apk --clobber
       - name: Diagnostics release
         if: always()

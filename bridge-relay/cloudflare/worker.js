@@ -45,6 +45,7 @@ const HELP = {
     { type: "delete", desc: "delete a file (whitelist dirs only)", fields: { path: "required" }, result: "{path, deleted}" },
     { type: "launch", desc: "launch a converted game", fields: { game: "folder name under converted/" }, result: "{launched}" },
     { type: "stop", desc: "stop the running game", fields: {}, result: "{stopped:true}" },
+    { type: "term", desc: "run a whitelisted shell command inside the emulator workspace (Perchance Forge X)", fields: { cmd: "shell command, e.g. 'ls' or 'unzip a.zip -d converted/game'" }, result: "{ok, cmd, cwd, stdout, stderr, exitCode, truncated}" },
   ],
   errors: "Unknown command type -> ok:false, error 'unknown cmd type: X'.",
 };

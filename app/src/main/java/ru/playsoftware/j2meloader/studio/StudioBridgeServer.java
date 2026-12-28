@@ -717,6 +717,8 @@ public final class StudioBridgeServer {
 						return handleFilesDelete(body, callerId).toString();
 					case "/autopilot/run":
 						return executeAutoPilotCommand(body.optString("cmd", ""), body.optString("args", "{}"), callerId);
+					case "/term":
+						return ForgeTerminal.run(appContext, body.optString("cmd", body.optString("command", ""))).toString();
 					case "/autopilot/macro":
 						return handleMacro(body, callerId).toString();
 					case "/studio/download":
@@ -788,6 +790,7 @@ public final class StudioBridgeServer {
 			case "/files/write_chunk":
 			case "/files/restore":
 			case "/files/delete":
+			case "/term":
 			case "/studio/download":
 			case "/session/create":
 			case "/session/export":
@@ -922,6 +925,7 @@ public final class StudioBridgeServer {
 			case "/files/write_chunk":
 			case "/files/restore":
 			case "/files/delete":
+			case "/term":
 			case "/studio/download":
 			case "/session/create":
 			case "/session/export":
@@ -1212,6 +1216,9 @@ public final class StudioBridgeServer {
 				return executeCommand("/files/restore", payload, true, agentId);
 			case "files_delete":
 				return executeCommand("/files/delete", payload, true, agentId);
+			case "term":
+			case "terminal":
+				return executeCommand("/term", payload, true, agentId);
 			case "cache_clear":
 				return executeCommand("/midlet/cache/clear", payload, true, agentId);
 			case "sync_save":
@@ -1527,11 +1534,12 @@ public final class StudioBridgeServer {
 		paths.put("studioRac", "studio/rac/");
 		paths.put("studioInbox", "studio_inbox/");
 		paths.put("studioDownloads", "studio_inbox/downloads/");
+		paths.put("terminalCwd", Config.getEmulatorDir());
 		res.put("paths", paths);
 
 		res.put("apps", handleListApps().optJSONArray("apps"));
 		res.put("jsBridgeMethods", handleActions().optJSONArray("bridgeCommands"));
-		res.put("note", "Full Studio & Multi-AI Bridge v3.0 active. goc/ is read-only; deletes go to rac/.");
+		res.put("note", "Full Studio & Multi-AI Bridge v3.0 active (Perchance Forge X terminal /term). goc/ is read-only; deletes go to rac/.");
 		return res;
 	}
 
