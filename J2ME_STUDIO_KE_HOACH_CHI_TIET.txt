@@ -1,0 +1,142 @@
+====================================================================
+J2ME FORGE (J2ME STUDIO) - KẾ HOẠCH TRIỂN KHAI CHI TIẾT TỪNG BƯỚC
+====================================================================
+Mục đích file: Lưu toàn bộ lộ trình, quy tắc an toàn, trạng thái đã làm
+và danh sách việc chi tiết cho Bước 2 -> Bước 6 để không bị sót khi làm tiếp.
+
+--------------------------------------------------------------------
+I. NGUYÊN TẮC BẮT BUỘC XUYÊN SUỐT DỰ ÁN
+--------------------------------------------------------------------
+1. Kiến trúc tiến trình:
+   - Tiến trình chính: UI J2ME Forge + Trình duyệt đa-tab AI + Bridge Server.
+   - Tiến trình `:midlet`: Chạy game J2ME độc lập (tách Task, tránh xung đột khi chuyển qua lại Perchance <-> Game).
+2. Không dùng thư viện OCR:
+   - KHÔNG tích hợp ML Kit / Tesseract để giảm dung lượng & RAM.
+   - AI nhìn màn hình game bằng hình ảnh thực thông qua `screenshot()`.
+3. Quyền & phạm vi file:
+   - Không xin thêm quyền Android nhạy cảm ngoài những quyền đã cấu hình.
+   - Không đụng file ngoài thư mục làm việc của J2ME-Loader / J2ME-Studio.
+4. An toàn người dùng & Đa-AI:
+   - Góc nhìn người dùng (tab đang xem) là bất khả xâm phạm: AI không được tự chuyển tab hoặc kéo màn hình của bạn đi.
+   - Mọi tab AI ẩn đều giữ sống (không pause WebView), giữ tối thiểu 2 tab AI để gọi nhau dậy khi 1 tab đơ/mất kết nối.
+   - Khóa 2 tầng chống xung đột: Quyền Chỉ huy có thời hạn (hết hạn tự chuyển cho đồng đội) + khóa riêng từng file/công cụ (`LOCKED_BY_PEER`).
+   - Mã mới / lịch tự động do AI tạo phải chờ bạn duyệt mới được chạy; lỗi 2 lần tự tắt hoặc tự về bản gốc.
+   - Cảnh báo & dừng script phụ khi RAM máy > 80%; giới hạn dung lượng Studio tối đa 2 GB.
+5. Quy tắc bàn giao sau MỖI bước:
+   - Chỉ rõ cách xuất/cài APK (GitHub Actions CI hoặc Gradle build).
+   - Liệt kê các bài test cụ thể trên máy thật.
+   - Liệt kê rõ các phần thuộc bước sau chưa làm.
+
+--------------------------------------------------------------------
+II. ĐÃ HOÀN THÀNH: BƯỚC 1 (ỔN ĐỊNH + ĐA-TAB AI + MÀN TỐI + CHẠY NGẦM)
+--------------------------------------------------------------------
+[X] Chạy ngầm Foreground Service (`StudioBackgroundService`) + WakeLock + nút `DỪNG TẤT CẢ` trên thông báo.
+[X] Màn hình Đen Ngòm OLED (`Tối màn`): giảm sáng tối thiểu, giữ màn thức cho tiến trình ngầm, chạm nhanh 3 lần (<650ms) để bật sáng lại.
+[X] Trình duyệt Đa-Tab AI sống song song (`ai_1`, `ai_2`, ...): giữ tất cả tab hoạt động ngầm, nút `+AI`, giữ riêng góc nhìn của bạn.
+[X] Bộ điều phối nhóm (`StudioCoordinator`): Chỉ huy có lease timeout, khóa từng file/tool (`claimLock` / `releaseLock`), tự chuyển quyền khi im lặng, `spawnTab`, `tell`, `handoff`.
+[X] Bảng Mục Tiêu Chung (`Mục tiêu`), Quản lý Đội AI (`Đội AI`), Hộp Thông báo & Hàng đợi Duyệt mã (`Tin/Duyệt`).
+[X] Lịch đánh thức tự động trong APK + nút `Thử gọi đồng đội dậy` (kiểm tra mở/gọi `ai_2`), lỗi 2 lần tự tắt.
+[X] Giám sát tài nguyên (`systemInfo`): RAM %, App PSS, Java Heap, CPU %, dung lượng trống, kiểm tra hạn mức Studio 2 GB, RAM > 80% cảnh báo + dừng script + cắt tab thừa về tối thiểu 2 tab.
+[X] Lệnh mới: `ping`, `midlet_ping`, `swipe`, `help(topic)`, `actions()`, `uiAction()`.
+
+--------------------------------------------------------------------
+III. VIỆC CẦN LÀM CHI TIẾT CHO CÁC BƯỚC TIẾP THEO (BƯỚC 2 -> 6)
+--------------------------------------------------------------------
+
+====================================================================
+BƯỚC 2: BỘ NHỚ STUDIO CHUẨN HÓA, PHIÊN LÀM VIỆC & KHÔI PHỤC [HOÀN THÀNH]
+====================================================================
+Mục tiêu: Quản lý chặt vòng đời game mod từ bản gốc -> phiên mod -> bản xuất,
+không bao giờ làm hỏng `.jar` gốc và cho phép khôi phục an toàn.
+
+1. Chuẩn hóa 5 thư mục trong `<EmulatorDir>/studio/`:
+   [X] `studio/goc/`    : Chứa `.jar` gốc. BẮT BUỘC CHỈ ĐỌC (Bridge & AI bị chặn sửa/xóa).
+   [X] `studio/phien/`  : Các phiên đang mod (`phien/<ten_phien>/`), mỗi phiên có metadata JSON (tên game, từ jar gốc nào, thời gian tạo, lịch sử mốc).
+   [X] `studio/xuat/`   : File `.jar` đã mod hoàn chỉnh (kèm metadata để cài & chơi tiếp được với save).
+   [X] `studio/congcu/` : Bản sao công cụ/script người dùng & AI được phép tùy biến.
+   [X] `studio/rac/`    : Thùng rác an toàn; thao tác `delete` mặc định chuyển file vào `rac/` kèm metadata đường dẫn cũ để khôi phục lại được (`restoreFromTrash`).
+
+2. Tính năng Game & Phiên:
+   [X] UI + lệnh Bridge chọn `.jar` từ `goc/` hoặc máy để tạo phiên mới trong `phien/`.
+   [X] Tạo & khôi phục mốc lưu (`checkpointSave`, `checkpointList`, `checkpointRestore`) cho cả file mod lẫn dữ liệu save (RMS).
+   [X] Lệnh `installGame`: Cài `.jar` từ `goc/` hoặc `xuat/` vào danh sách game J2ME Forge mà không cần thoát trình duyệt.
+   [X] Hoàn thiện `restart` (khởi động lại mượt trên `:midlet` sau khi đổi phiên/xuất jar).
+   [X] Truyền file lớn theo đoạn (`readChunk` / `writeChunk` theo offset + size) để tránh tràn bộ nhớ WebView.
+   [X] Lệnh & kiểm tra toàn vẹn **SHA-256** (`sha256` / xác thực jar gốc và bản xuất).
+
+3. Tính năng Khôi Phục Mặc Định (tách 2 nút riêng biệt):
+   [X] Nút/Lệnh 1 — **Khôi phục mặc định công cụ & cài đặt**:
+       Đặt lại `congcu/`, script tự động, lịch hẹn giờ, cài đặt Bridge và xóa cache; giữ nguyên `goc/`, `phien/`, `xuat/`, `save`.
+   [X] Nút/Lệnh 2 — **Xóa dữ liệu game / phiên mod / xuất / save**:
+       Nút riêng màu đỏ cảnh báo rõ ràng, bắt buộc xác nhận **2 lần liên tiếp** mới xóa.
+
+====================================================================
+BƯỚC 3: ĐIỀU KHIỂN NÂNG CAO & KỊCH BẢN (CONTROL) [HOÀN THÀNH]
+====================================================================
+Mục tiêu: Cho AI điều khiển game chính xác như tay người và chạy chuỗi lệnh ổn định.
+
+1. Cảm nhận trạng thái tức thời:
+   [X] `state`: Trả về trạng thái đầy đủ của `:midlet` (Displayable, Canvas/Form/TextBox, kích thước, FPS, health, PID).
+   [X] `snapshot`: Gom 1 lần cả `state` + `logs` + `systemInfo` + tùy chọn `screenshot`.
+
+2. Nâng cấp nhập liệu trong `:midlet`:
+   [X] Phím **giữ / nhả** tách riêng (`action: "press" | "release" | "hold" | "tap"` kèm `holdMs`).
+   [X] **Gõ chữ (`typeText`)**: Gửi chuỗi ký tự vào `TextBox`/`Form` hoặc mô phỏng phím số T9 trên `Canvas`.
+
+3. Điều phối tự động:
+   [X] `waitFor`: Đợi theo `ms`, `logRegex`, `stateChange`, `displayableClass`.
+   [X] `macro` & `script`: Engine kịch bản nhiều bước trong `studio/congcu/scripts/` có `${var}`, `if`, `repeat` có giới hạn, duyệt qua Tin/Duyệt, tự tắt khi lỗi 2 lần, tự ngắt khi RAM > 80% hoặc `DỪNG TẤT CẢ`.
+
+====================================================================
+BƯỚC 4: MOD TÀI NGUYÊN, HEX, BYTECODE & QUAY MÀN HÌNH [HOÀN THÀNH]
+====================================================================
+1. Mod tài nguyên trong `.jar`:
+   [X] **Sửa ảnh** (`jarImages`, `jarImageGet`, `jarImageReplace`): liệt kê/xem/thay PNG, resize & nén bảng màu hợp chuẩn J2ME.
+   [X] **Sửa chữ** (`jarReplaceText`): thay text trong file resource hoặc UTF-8 string pool trong `.class`.
+   [X] **Sửa âm thanh** (`jarAudio`, `jarConvertAudio`): kiểm tra & chuyển đổi âm thanh bằng `ffmpeg-kit`.
+   [X] **Sửa Save (RMS)** (`rmsList`, `rmsRead`, `rmsWrite`, `rmsDelete`, `rmsBackup`).
+
+2. Xem Hex, Tìm kiếm & So sánh:
+   [X] `hexView`, `hexPatch` (tự tạo `.bak` khi vá).
+   [X] `jarSearch` (tên entry / ASCII / UTF-8 / hex bytes) & `jarDiff` (so sánh `goc/` vs `phien/`).
+
+3. Sửa Bytecode trực tiếp (`ow2-asm:9.11`):
+   [X] `asmInspect` & `asmPatch` (sửa hằng số/string/method & đóng gói lại `.jar`).
+
+4. Trải nghiệm chạy game trên `:midlet`:
+   [X] Điều chỉnh tốc độ game (`speed` 0.25x–5.0x & FPS limit).
+   [X] Nút đè ảo (`StudioHoldOverlay` & `holdButtons`).
+   [X] Quay màn hình game `.mp4` (`recordStart`, `recordStop`, `recordStatus` dùng `ffmpeg-kit` + JPEG frame sequence).
+
+====================================================================
+BƯỚC 5: BỘ BIÊN DỊCH & DỊCH NGƯỢC TIẾN TRÌNH RIÊNG [HOÀN THÀNH]
+====================================================================
+[X] Assets cấu hình `assets/studio_toolchain/toolchain_manifest.json` + bung sang `studio/congcu/`.
+[X] Tiến trình `:compiler` độc lập (`StudioCompilerService`) tích hợp CFR `0.152` + ECJ `3.26.0` biên dịch chống `j2me-stubs.jar` (tổng hợp bằng ASM) + `zip4j` + `dexlib` (`dx`).
+[X] `converted.dex` bắt buộc `setReadOnly()`, dọn cache `dex_opt`, tự hoàn nguyên nếu lỗi biên dịch hoặc `:midlet` crash **2 lần liên tiếp**.
+
+====================================================================
+BƯỚC 6: INTERNET CÓ KIỂM SOÁT (TƯỜNG LỬA STUDIO) [HOÀN THÀNH]
+====================================================================
+[X] `netFetch`, `netDownload`, `netStatus`: chỉ hỗ trợ GET/HEAD, tải Range theo đoạn, kiểm tra SHA-256 & hạn mức 2 GB.
+[X] Duyệt tên miền mới qua **Tin/Duyệt** (mặc định `perchance.org`) + nút quản lý domain trong Bảng Điều Khiển.
+[X] Chặn rò rỉ dữ liệu (Zero Exfiltration): không cho gửi file/save/jar cục bộ ra mạng ngoài.
+
+====================================================================
+GIAO TIẾP NHÓM ĐA-AI & CHỈ THỊ ĐỊNH KỲ [HOÀN THÀNH]
+====================================================================
+[X] Hộp thư nhóm (`teamSend`, `teamPoll`, `teamAck`) + Bảng trạng thái chung (`boardGet`, `boardSet`) + sự kiện JS `j2me-team-message`.
+[X] Gửi lại chỉ thi mục tiêu định kỳ nhiều dòng từ Bảng Mục Tiêu tới `controller` / `all_live` / `focused` mà không tự chuyển tab người dùng.
+
+--------------------------------------------------------------------
+IV. THƯ VIỆN & FILE TRUNG TÂM HIỆN TẠI
+--------------------------------------------------------------------
+- `zip4j:2.11.6`, `pngj`, `ffmpeg-kit:6.1.LTS`, `ow2-asm:9.11`, `dexlib`, `cfr:0.152`, `ecj:3.26.0`.
+- `project/app/src/main/java/ru/playsoftware/j2meloader/studio/`:
+  `StudioCoordinator`, `StudioSystemMonitor`, `StudioBackgroundService`,
+  `StudioBridgeServer`, `StudioBrowserActivity`, `StudioTeamDialogs`, `StudioJsBridge`,
+  `StudioAutoPilotScript`, `StageManager`, `MidletRuntimeAgent`, `StudioPreferences`,
+  `StudioWorkspaceManager`, `StudioModToolkit`, `StudioScriptEngine`,
+  `StudioCompilerService`, `StudioCompilerClient`, `StudioFirewallClient`,
+  `StudioHoldOverlay`, `StudioControlDialog`.
+====================================================================
