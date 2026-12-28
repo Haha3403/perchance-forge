@@ -15,7 +15,7 @@ import androidx.annotation.Nullable;
 
 import com.termux.terminal.TerminalBuffer;
 import com.termux.terminal.WcWidth;
-import com.termux.view.R;
+import ru.playsoftware.j2meloader.R;
 import com.termux.view.TerminalView;
 
 public class TextSelectionCursorController implements CursorController {
