@@ -55,7 +55,8 @@ Phạm vi terminal Phase 2: `ls`, `cat`, `cp`, `mv`, `rm`, `mkdir`, `unzip`, `zi
 3. Workflow `build-apk` chạy xanh, đính kèm APK tải được tại GitHub Releases.
 4. Không có `cubgx`, mật khẩu hay token nào xuất hiện trong mã nguồn repo.
 
-## 7. Chi tiết Phase 2 — Terminal nhẹ (mã đã viết xong, chờ push + build)
+## 7. Chi tiết Phase 2 — Terminal nhẹ (đã build xong, chờ test máy)
+- **Build**: run `52283791940` xanh, APK `Perchance-Forge-X-Phase2.apk` (versionCode 2 / `1.1.0-forge-open`), cùng chứng thư ký Phase 1.
 - **Lớp mới**: `ForgeTerminal.java` (chạy lệnh, sandbox path, `unzip`/`zip` Java đề phòng thiết bị thiếu toybox unzip) + `ForgeTerminalDialog.java` (hộp thoại TERM trên máy).
 - **Tích hợp**: `StudioBridgeServer` thêm `/term` (cùng nhóm quyền File Write & Controller Lease) và alias autopilot `term`/`terminal`; `StudioBrowserActivity` thêm nút `TERM` trên HUD và mục "Terminal" trong menu popup; `bridge-relay/API.md` + `worker.js` cập nhật `cmd.type = "term"`.
 - **Giao thức**: `cmd.type = "term"` với `{cmd}` → `{ok, cmd, cwd, stdout, stderr, exitCode, truncated}`; giới hạn 64 KiB/output và 15 s/lệnh.
