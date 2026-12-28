@@ -1,0 +1,54 @@
+name: android-emulator-test
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 1 }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '21' }
+      - name: Install Android SDK + emulator image
+        run: |
+          set +e
+          SDKM="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          mkdir -p "$ANDROID_HOME/licenses"
+          printf '\n8933bad161af4178b1185d1a37fbf41ea5269c55\nd56f5187479451eabf01fb78af6dfcb131a6481e\n24333f8a63b6825ea9c5514f83c2829b004d1fee' > "$ANDROID_HOME/licenses/android-sdk-license"
+          printf '\n84831b9409646a918e30573bab4c9c91346d8abd' > "$ANDROID_HOME/licenses/android-sdk-preview-license"
+          for p in "platforms;android-35" "build-tools;35.0.0" "ndk;29.0.14206865" "platform-tools" "emulator" "system-images;android-35;google_apis;x86_64"; do
+            echo "== $p"; timeout 900 "$SDKM" "$p" || echo "WARN failed: $p"
+          done
+          ls "$ANDROID_HOME/system-images" "$ANDROID_HOME/emulator" || true
+      - name: Build open debug APK
+        run: ./gradlew :app:assembleOpenDebug --stacktrace 2>&1 | tee build-debug.log
+      - name: Boot emulator and run smoke tests
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          disable-animations: true
+          script: bash scripts/forge-smoke-test.sh
+      - name: Upload test artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: emulator-smoke
+          if-no-files-found: warn
+          path: |
+            forge-smoke.log
+            forge-screen.png
+            crash.log
+            ping.json
+            schema.json
+            term_pwd.json
+            term_help.json
+            term_ls.json
+            build-debug.log
