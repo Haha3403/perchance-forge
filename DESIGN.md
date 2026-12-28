@@ -52,3 +52,11 @@ Phạm vi terminal Phase 2: `ls`, `cat`, `cp`, `mv`, `rm`, `mkdir`, `unzip`, `zi
 2. Chữ ký APK có SHA-256 fingerprint mới (khớp keystore sinh trong CI, khác `shell.p12`).
 3. Workflow `build-apk` chạy xanh, đính kèm APK tải được tại GitHub Releases.
 4. Không có `cubgx`, mật khẩu hay token nào xuất hiện trong mã nguồn repo.
+
+## 7. Chi tiết Phase 2 — Terminal nhẹ (sau khi Phase 1 test xong)
+- **Thư viện**: `com.termux.terminal:terminal-emulator` + `com.termux.terminal:terminal-view` (JITPack), bỏ `termux-app`, `termux-packages`, `proot-distro`.
+- **PTY**: `android.system.Os.openpty()` (API 26+) hoặc `ProcessBuilder("/system/bin/sh")` với stdin/stdout/stderr nối tới `TerminalSession`; CWD = `context.getFilesDir()/workspace`.
+- **Lệnh cho phép**: `pwd`, `ls`, `cat`, `mkdir`, `cp`, `mv`, `rm`, `unzip`, `zip`, `grep`, `head`, `tail`, `sh <file>`, `clear`, `help` — chặn `..` vượt workspace, chặn `su`/`pm install`/`am` tránh xung đột app đang cài.
+- **Bridge**: thêm `cmd.type = "term"` nhận `{cmd}` → trả `{stdout, stderr, exitCode}`; giới hạn 64 KiB/output và 15 s/lệnh.
+- **UI**: tab `Terminal` trong `StudioBrowserActivity` (không chiếm góc nhìn người dùng khi AI gõ lệnh).
+- **Nghiệm thu**: `term{cmd:"ls"}` thấy `converted/`, `studio/`; `term{cmd:"unzip ..."}` giải nén được zip game; không tăng RAM heap quá 10 MiB.

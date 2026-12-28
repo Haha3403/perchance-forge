@@ -1,0 +1,39 @@
+name: Deploy bridge relay (Cloudflare)
+
+on:
+  push:
+    branches: [modern]
+    paths:
+      - "bridge-relay/cloudflare/**"
+      - ".github/workflows/deploy-relay.yml"
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Deploy relay Worker (new worker; does not touch other workers)
+        working-directory: bridge-relay/cloudflare
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -o pipefail
+          npx --yes wrangler@4 deploy 2>&1 | tee deploy.log
+      - name: Diagnostics release (always, so failures are readable via the API)
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="diag-relay-${GITHUB_RUN_ID}-1"
+          {
+            echo "run=$GITHUB_RUN_ID sha=$GITHUB_SHA conclusion=${{ job.status }}"
+            echo "--- tail deploy.log ---"; tail -n 300 bridge-relay/cloudflare/deploy.log 2>/dev/null || echo "(no deploy.log)"
+          } > diag.txt
+          gh release create "$TAG" diag.txt --target "$GITHUB_SHA" --title "relay diagnostics run $GITHUB_RUN_ID" --notes "$(cat diag.txt)" || true

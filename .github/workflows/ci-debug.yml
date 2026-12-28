@@ -1,0 +1,91 @@
+name: Android Debug CI
+
+on:
+  pull_request:
+  push:
+    branches-ignore:
+      - main
+      - master
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: debug-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-debug:
+    name: Build Dev Debug APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Accept Android SDK licenses
+        run: |
+          if [ -n "$ANDROID_HOME" ] && [ -x "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" ]; then
+            yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
+          fi
+
+      - name: Decode persistent signing keystore (if configured)
+        env:
+          ENCODED_KEYSTORE: ${{ secrets.SIGNING_KEY }}
+          ENCODED_PROPS: ${{ secrets.KEYSTORE_PROPERTIES }}
+        run: |
+          if [ -n "$ENCODED_KEYSTORE" ] && [ -n "$ENCODED_PROPS" ]; then
+            printf '%s' "$ENCODED_KEYSTORE" | base64 -di > app/keystore.jks
+            printf '%s' "$ENCODED_PROPS" | base64 -di > keystore.properties
+            echo "HAS_KEYSTORE=true" >> "$GITHUB_ENV"
+            echo "Using persistent signing keystore from repository secrets."
+          else
+            echo "SIGNING_KEY not configured yet; using cached debug keystore."
+          fi
+
+      - name: Cache debug keystore
+        if: env.HAS_KEYSTORE != 'true'
+        uses: actions/cache@v6
+        with:
+          path: ~/.android/debug.keystore
+          key: android-debug-keystore-v1
+
+      - name: Build Debug APK
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDevDebug --no-daemon --stacktrace
+
+      - name: Collect APK
+        run: |
+          mkdir -p dist
+          cp app/build/outputs/apk/dev/debug/*.apk dist/
+
+      - name: Upload Debug APK
+        uses: actions/upload-artifact@v7
+        with:
+          name: j2me-loader-dev-debug-apk
+          path: dist/*.apk
+          if-no-files-found: error
+
+      - name: Publish Debug Pre-release
+        if: github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="dev-latest"
+          gh release delete "$TAG" --yes --cleanup-tag >/dev/null 2>&1 || true
+          gh release create "$TAG" dist/*.apk \
+            --prerelease \
+            --target "${{ github.sha }}" \
+            --title "J2ME Forge Debug (${{ github.ref_name }})" \
+            --notes "Bản build debug tự động từ nhánh \`${{ github.ref_name }}\` (commit \`${{ github.sha }}\`). Tải trực tiếp file .apk bên dưới để cài thử và cập nhật trên Android."

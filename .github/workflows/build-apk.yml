@@ -1,0 +1,72 @@
+# Perchance Forge X - Phase 1 CI: build signed APK with a brand-new signing key
+name: build-apk
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 1 }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '21' }
+      - name: Install Android SDK packages
+        run: |
+          set +e
+          SDKM="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          mkdir -p "$ANDROID_HOME/licenses"
+          printf '\n8933bad161af4178b1185d1a37fbf41ea5269c55\nd56f5187479451eabf01fb78af6dfcb131a6481e\n24333f8a63b6825ea9c5514f83c2829b004d1fee' > "$ANDROID_HOME/licenses/android-sdk-license"
+          printf '\n84831b9409646a918e30573bab4c9c91346d8abd' > "$ANDROID_HOME/licenses/android-sdk-preview-license"
+          for p in "platforms;android-36" "platforms;android-35" "build-tools;36.0.0" "build-tools;35.0.0" "ndk;29.0.14206865" "platform-tools"; do
+            echo "== $p"; timeout 600 "$SDKM" "$p" || echo "WARN failed: $p"
+          done
+          ls "$ANDROID_HOME/platforms" "$ANDROID_HOME/build-tools" || true
+      - name: Prepare signing keystore from secrets
+        env:
+          FORGE_KEYSTORE_B64: ${{ secrets.FORGE_KEYSTORE_B64 }}
+          FORGE_STORE_PASS: ${{ secrets.FORGE_STORE_PASS }}
+          FORGE_KEY_ALIAS: ${{ secrets.FORGE_KEY_ALIAS }}
+          FORGE_KEY_PASS: ${{ secrets.FORGE_KEY_PASS }}
+        run: |
+          set -e
+          test -n "$FORGE_KEYSTORE_B64" || { echo "Missing secret FORGE_KEYSTORE_B64"; exit 1; }
+          echo "$FORGE_KEYSTORE_B64" | base64 -d > app/forge-release.p12
+          test -s app/forge-release.p12
+          printf 'keyAlias=%s\nkeyPassword=%s\nstoreFile=forge-release.p12\nstorePassword=%s\n' \
+            "$FORGE_KEY_ALIAS" "$FORGE_KEY_PASS" "$FORGE_STORE_PASS" > keystore.properties
+          echo "Keystore prepared (alias=$FORGE_KEY_ALIAS)"
+      - name: Build signed APK
+        run: |
+          set -o pipefail
+          ./gradlew :app:assembleOpenRelease --stacktrace 2>&1 | tee build.log
+      - name: Check APK identity & signing fingerprint
+        if: success()
+        run: |
+          APK=$(ls app/build/outputs/apk/open/release/*.apk | head -1)
+          test -n "$APK" && test -s "$APK"
+          echo "APK=$APK" >> "$GITHUB_STEP_SUMMARY"
+          echo "applicationId=io.github.haha3403.perchanceforge" >> "$GITHUB_STEP_SUMMARY"
+          keytool -printcert -jarfile "$APK" | grep -E 'SHA256|Owner|Issuer' >> "$GITHUB_STEP_SUMMARY" || true
+          cp "$APK" Perchance-Forge-X.apk
+      - name: Publish APK to Release
+        if: success()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="forge-apk-run-${GITHUB_RUN_ID}-1"
+          gh release create "$TAG" Perchance-Forge-X.apk --target "$GITHUB_SHA" \
+            --title "Perchance Forge X (Phase 1, run $GITHUB_RUN_ID)" \
+            --notes "New identity io.github.haha3403.perchanceforge + fresh signing key. Phase 1 baseline." || \
+          gh release upload "$TAG" Perchance-Forge-X.apk --clobber
+      - name: Diagnostics release
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="forge-diag-${GITHUB_RUN_ID}-1"
+          { echo "conclusion=${{ job.status }}"; echo "--- tail build.log ---"; tail -n 300 build.log 2>/dev/null || echo "(no build.log)"; } > diag.txt
+          gh release create "$TAG" diag.txt --target "$GITHUB_SHA" --title "diagnostics run $GITHUB_RUN_ID" --notes "$(cat diag.txt)" || true

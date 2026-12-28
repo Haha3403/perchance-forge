@@ -1,0 +1,108 @@
+name: Automated CI builds
+
+on:
+  push:
+    branches:
+      - main
+      - master
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-release:
+    name: Build release APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Accept Android SDK licenses
+        run: |
+          if [ -n "$ANDROID_HOME" ] && [ -x "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" ]; then
+            yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
+          fi
+
+      - name: Check signing secrets
+        env:
+          ENCODED_KEYSTORE: ${{ secrets.SIGNING_KEY }}
+          ENCODED_PROPS: ${{ secrets.KEYSTORE_PROPERTIES }}
+        run: |
+          if [ -n "$ENCODED_KEYSTORE" ] && [ -n "$ENCODED_PROPS" ]; then
+            printf '%s' "$ENCODED_KEYSTORE" | base64 -di > app/keystore.jks
+            printf '%s' "$ENCODED_PROPS" | base64 -di > keystore.properties
+            echo "HAS_SECRET_KEYSTORE=true" >> "$GITHUB_ENV"
+            echo "Using persistent signing keystore from repository secrets."
+          else
+            echo "SIGNING_KEY not configured; using persistent cached CI release keystore."
+          fi
+
+      - name: Cache persistent CI release keystore
+        if: env.HAS_SECRET_KEYSTORE != 'true'
+        uses: actions/cache@v6
+        with:
+          path: ~/.android/studio-release-signing
+          key: android-studio-release-keystore-v1
+
+      - name: Prepare CI release keystore (if no secrets)
+        if: env.HAS_SECRET_KEYSTORE != 'true'
+        run: |
+          KS_DIR="$HOME/.android/studio-release-signing"
+          mkdir -p "$KS_DIR"
+          if [ ! -f "$KS_DIR/keystore.jks" ] || [ ! -f "$KS_DIR/keystore.properties" ]; then
+            keytool -genkeypair -v \
+              -keystore "$KS_DIR/keystore.jks" \
+              -storepass "j2mestudioci2025" \
+              -alias "j2mestudio" \
+              -keypass "j2mestudioci2025" \
+              -keyalg RSA -keysize 2048 -validity 10000 \
+              -dname "CN=J2ME Forge, O=J2ME Forge, C=VN"
+            cat > "$KS_DIR/keystore.properties" <<'EOF'
+          storeFile=keystore.jks
+          storePassword=j2mestudioci2025
+          keyAlias=j2mestudio
+          keyPassword=j2mestudioci2025
+          EOF
+          fi
+          cp "$KS_DIR/keystore.jks" app/keystore.jks
+          cp "$KS_DIR/keystore.properties" keystore.properties
+
+      - name: Build release APKs
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDevRelease --no-daemon --stacktrace
+
+      - name: Collect APK
+        run: |
+          mkdir -p dist
+          cp app/build/outputs/apk/dev/release/*.apk dist/
+          ls -la dist/
+
+      - name: Upload APK artifacts
+        uses: actions/upload-artifact@v7
+        with:
+          name: apks
+          path: dist/*.apk
+
+      - name: Update GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="continuous"
+          gh release delete "$TAG" --yes --cleanup-tag >/dev/null 2>&1 || true
+          gh release create "$TAG" dist/*.apk \
+            --prerelease \
+            --target "${{ github.sha }}" \
+            --title "Automated CI builds" \
+            --notes "Automated builds from the latest commits on ${{ github.ref_name }}."

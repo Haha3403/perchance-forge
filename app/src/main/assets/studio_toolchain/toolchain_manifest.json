@@ -1,0 +1,12 @@
+{
+  "name": "J2ME Forge Embedded Toolchain",
+  "version": "1.0",
+  "targetProcess": ":compiler",
+  "decompiler": "org.benf.cfr 0.152",
+  "compiler": "org.eclipse.jdt.ecj 3.26.0",
+  "dexer": "com.android.dx.command.dexer.Main",
+  "sourceCompliance": "1.8",
+  "targetCompliance": "1.8",
+  "stubJarName": "j2me-stubs.jar",
+  "notes": "Read-only manifest packaged in APK assets; mutable working copy lives in studio/congcu/toolchain/."
+}
