@@ -67,7 +67,7 @@ public final class ForgeTerminalDialog {
 
 		Button runBtn = new Button(context);
 		runBtn.setText("Run");
-		runBtn.setTextAllCaps(false);
+		runBtn.setAllCaps(false);
 		row.addView(runBtn);
 
 		Button closeBtn = new Button(context);
