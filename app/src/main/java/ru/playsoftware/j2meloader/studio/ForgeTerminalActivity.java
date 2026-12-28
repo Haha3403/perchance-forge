@@ -72,7 +72,7 @@ public class ForgeTerminalActivity extends Activity implements TerminalSessionCl
 		bar.addView(closeBtn);
 		root.addView(bar);
 
-		terminalView = new TerminalView(this);
+		terminalView = new TerminalView(this, null);
 		terminalView.setTerminalViewClient(this);
 		terminalView.setTextSize(13);
 		root.addView(terminalView, new LinearLayout.LayoutParams(
