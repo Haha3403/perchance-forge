@@ -26,7 +26,7 @@ Môi trường Android mới, **độc lập hoàn toàn** với `com.perchances
 |---|---|
 | Termux đầy đủ (`termux-app` + `termux-packages` + proot-distro) | Quá đồ sộ (~1000 gói, NDK, rootfs), dễ lỗi trên APK đang chạy song song → **loại** |
 | CheerpJ / v86 trong WebView | Không chạy online game J2ME ổn định, hay hỏng cầu nối → **loại** |
-| **`ForgeTerminal` (Java thuần) + `/system/bin/sh` + `unzip`/`zip` Java** | ~0 MiB phụ thuộc, không root, không JITPack, dùng `sh`/`toybox` có sẵn; chạy cả lệnh đơn lẫn `sh <script>`, an toàn thư mục → **chọn** |
+| **Termux userland + PTY (`terminal-emulator`/`terminal-view` vendor) + `ForgeTerminal` làm fallback** | User cho phép nặng như Termux → **chọn**: tải bootstrap Termux 36,7 MB một lần (SHA-256 pinned), giải nén vào `<filesDir>/usr`, dùng `libtermux-exec-ld-preload.so` + patch shebang để chạy bash/apt/curl/python không root, không xung đột app cũ. `ForgeTerminal` giữ lại làm sandbox nhanh cho bridge mặc định. |
 
 Phạm vi terminal Phase 2: `ls`, `cat`, `cp`, `mv`, `rm`, `mkdir`, `unzip`, `zip`, `grep`, `head`, `tail`, `sh <script>`, `help`, `pwd`, `clear`, `echo`, `find`, `wc`, `touch`, `stat`, `sort`, `uniq`, `cut`, `tr`, `term` (gọi từ AI Bridge).
 
@@ -55,8 +55,18 @@ Phạm vi terminal Phase 2: `ls`, `cat`, `cp`, `mv`, `rm`, `mkdir`, `unzip`, `zi
 3. Workflow `build-apk` chạy xanh, đính kèm APK tải được tại GitHub Releases.
 4. Không có `cubgx`, mật khẩu hay token nào xuất hiện trong mã nguồn repo.
 
-## 7. Chi tiết Phase 2 — Terminal nhẹ (mã đã viết xong, chờ push + build)
+## 7. Chi tiết Phase 2 — Terminal nhẹ (đã build xong, chờ test máy)
+- **Build**: run `52283791940` xanh, APK `Perchance-Forge-X-Phase2.apk` (versionCode 2 / `1.1.0-forge-open`), cùng chứng thư ký Phase 1.
 - **Lớp mới**: `ForgeTerminal.java` (chạy lệnh, sandbox path, `unzip`/`zip` Java đề phòng thiết bị thiếu toybox unzip) + `ForgeTerminalDialog.java` (hộp thoại TERM trên máy).
 - **Tích hợp**: `StudioBridgeServer` thêm `/term` (cùng nhóm quyền File Write & Controller Lease) và alias autopilot `term`/`terminal`; `StudioBrowserActivity` thêm nút `TERM` trên HUD và mục "Terminal" trong menu popup; `bridge-relay/API.md` + `worker.js` cập nhật `cmd.type = "term"`.
 - **Giao thức**: `cmd.type = "term"` với `{cmd}` → `{ok, cmd, cwd, stdout, stderr, exitCode, truncated}`; giới hạn 64 KiB/output và 15 s/lệnh.
-- **Nghiệm thu**: `term{cmd:"ls"}` thấy `converted/`, `studio/`; `term{cmd:"unzip ..."}` giải nén được zip game; `term{cmd:"sh studio/.../x.sh"}` chạy script; không tăng RAM heap quá 10 MiB.
+- **Nghiệm thu**: `term{cmd:"ls"}` thấy `converted/`, `studio/`; `term{cmd:"unzip ..."}` giải nén được zip game; `term{cmd:"sh studio/.../x.sh"}` chạy script.
+
+## 8. Phase 2b — Môi trường Termux-like thật (user cho phép nặng như Termux)
+- **Build**: run `52288152075` xanh, APK `Perchance-Forge-X-Phase2b-Termux.apk` (versionCode 3 / `1.2.0-forge-open`), `libtermux.so` 4 ABI, cùng chứng thư ký Phase 1/2.
+- **Nguồn**: vendor `terminal-emulator` + `terminal-view` từ `termux/termux-app` (chỉ phụ thuộc `androidx.annotation` có sẵn) + `jni/termux.c` build thành `libtermux.so` qua ndkBuild hiện có. Không dùng JITPack.
+- **Userland**: `ForgeUserland.java` tải `bootstrap-aarch64.zip` (36.723.296 bytes, SHA-256 `92cdf1e2...aa46554`) từ release pinned của `termux/termux-packages`, xác thực, giải nén vào `context.getFilesDir()/usr`, tạo 1218 symlink từ `SYMLINKS.txt`, chmod 0700 cho `bin/`+`libexec/`, patch shebang `/data/data/com.termux/files/usr` → prefix riêng, ghi `etc/profile.d/forge-userland.sh`.
+- **Env**: `PREFIX`, `TERMUX__PREFIX`, `TERMUX__ROOTFS`, `TERMUX_APP__DATA_DIR`, `LD_PRELOAD=<prefix>/lib/libtermux-exec-ld-preload.so`, `LD_LIBRARY_PATH`, `PATH`, `HOME`, `TMPDIR`, `ANDROID__BUILD_VERSION_SDK`.
+- **UI**: `ForgeTerminalActivity` (nút `TERM` trên HUD) — PTY tương tác thật: `bash -l`, history, Ctrl+C, tab-complete, resize, clipboard, progress cài bootstrap lần đầu; fallback `/system/bin/sh` nếu bootstrap lỗi.
+- **Bridge**: `term{cmd, full:true}` (hoặc `cmd.type="term_full"`) chạy `bash -lc` trong userland → `apt install python`, `python3`, `curl`, `git`…; vẫn chặn `su`/`pm`/`am` để không đụng app đang cài.
+- **versionCode 3 / 1.2.0-forge-open**.
