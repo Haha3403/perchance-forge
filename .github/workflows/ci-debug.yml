@@ -1,11 +1,7 @@
-name: Android Debug CI
+name: Perchance Forge X - Debug Manual (disabled on push)
 
 on:
   pull_request:
-  push:
-    branches-ignore:
-      - main
-      - master
   workflow_dispatch:
 
 permissions:
