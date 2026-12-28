@@ -1336,7 +1336,8 @@ public class StudioBrowserActivity extends BaseActivity implements StudioCoordin
 		btnHudTeam.setOnClickListener(v -> StudioTeamDialogs.showTeamAndLocksDialog(this, teamHostActions));
 		btnHudNotices.setOnClickListener(v -> StudioTeamDialogs.showNoticesAndApprovalsDialog(this, teamHostActions));
 		findViewById(R.id.btn_hud_blackout).setOnClickListener(v -> enterBlackout());
-		findViewById(R.id.btn_hud_term).setOnClickListener(v -> ForgeTerminalDialog.show(this));
+		findViewById(R.id.btn_hud_term).setOnClickListener(v ->
+				startActivity(new android.content.Intent(this, ForgeTerminalActivity.class)));
 
 		btnEmergencyStop.setOnClickListener(v -> {
 			StudioBridgeServer server = StudioBridgeServer.getInstance(this);

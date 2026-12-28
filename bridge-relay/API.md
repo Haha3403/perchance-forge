@@ -40,4 +40,4 @@ và lệnh — không cần dò lệnh.
 | `delete` | `path` | `{path,deleted}` — chỉ thư mục whitelist |
 | `launch` | `game` (tên thư mục trong `converted/`) | `{launched}` |
 | `stop` | — | `{stopped:true}` |
-| `term` / `terminal` | `cmd` (lệnh shell trong workspace, ví dụ `"ls"`) | `{ok, cmd, cwd, stdout, stderr, exitCode, truncated}` — CWD = thư mục emulator (`converted/`, `studio/`), tối đa 15 s / 64 KiB, chặn `..`, đường dẫn tuyệt đối và lệnh `su`/`pm`/`am` |
+| `term` / `terminal` | `cmd` (lệnh shell trong workspace, ví dụ `"ls"`); `full: true` để chạy bằng bash của Termux userland (`apt install python`, `python3`, `curl`, `git`…) | `{ok, cmd, cwd, stdout, stderr, exitCode, truncated}` — mặc định CWD = thư mục emulator, tối đa 15 s / 64 KiB, chặn `su`/`pm`/`am`; `full: true` cần bootstrap đã cài (mở nút `TERM` trong app lần đầu) |

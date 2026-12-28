@@ -59,8 +59,8 @@ jobs:
         run: |
           TAG="forge-apk-run-${GITHUB_RUN_ID}-1"
           gh release create "$TAG" Perchance-Forge-X.apk --target "$GITHUB_SHA" \
-            --title "Perchance Forge X (Phase 2, run $GITHUB_RUN_ID)" \
-            --notes "Phase 2: lightweight ForgeTerminal (term command + TERM HUD button), whitelisted commands, confined to emulator workspace. versionCode 2." || \
+            --title "Perchance Forge X (Phase 2b Termux-like, run $GITHUB_RUN_ID)" \
+            --notes "Phase 2b: interactive PTY terminal (termux terminal-emulator/view + libtermux.so), on-demand Termux bootstrap (bash/apt/coreutils/curl/python via apt), bridge term/full=true. versionCode 3." || \
           gh release upload "$TAG" Perchance-Forge-X.apk --clobber
       - name: Diagnostics release
         if: always()

@@ -450,4 +450,7 @@
     <string name="studio_firewall_btn">Firewall Domains</string>
     <string name="studio_reset_tools_safe_btn">Reset Tools &amp; Settings (Keep Games &amp; Saves)</string>
     <string name="studio_wipe_all_btn">Wipe Games, Mods, Exports &amp; Saves</string>
+  <string name="paste_text">Paste</string>
+  <string name="copy_text">Copy</string>
+  <string name="text_selection_more">More…</string>
 </resources>

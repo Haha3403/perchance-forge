@@ -717,8 +717,12 @@ public final class StudioBridgeServer {
 						return handleFilesDelete(body, callerId).toString();
 					case "/autopilot/run":
 						return executeAutoPilotCommand(body.optString("cmd", ""), body.optString("args", "{}"), callerId);
-					case "/term":
-						return ForgeTerminal.run(appContext, body.optString("cmd", body.optString("command", ""))).toString();
+					case "/term": {
+						boolean full = body.optBoolean("full", false) || body.optBoolean("shell", false);
+						String termCmd = body.optString("cmd", body.optString("command", ""));
+						return (full ? ForgeTerminal.runFull(appContext, termCmd)
+								: ForgeTerminal.run(appContext, termCmd)).toString();
+					}
 					case "/autopilot/macro":
 						return handleMacro(body, callerId).toString();
 					case "/studio/download":
@@ -1219,6 +1223,14 @@ public final class StudioBridgeServer {
 			case "term":
 			case "terminal":
 				return executeCommand("/term", payload, true, agentId);
+			case "term_full":
+				try {
+					JSONObject fullArgs = new JSONObject(payload);
+					fullArgs.put("full", true);
+					return executeCommand("/term", fullArgs.toString(), true, agentId);
+				} catch (Exception e) {
+					return errorJson("invalid term_full args: " + e.getMessage());
+				}
 			case "cache_clear":
 				return executeCommand("/midlet/cache/clear", payload, true, agentId);
 			case "sync_save":

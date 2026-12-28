@@ -262,12 +262,47 @@ public final class ForgeTerminal {
 	}
 
 	private static JSONObject runShell(JSONObject res, File canonicalRoot, String command) {
+		return runShell(res, canonicalRoot, command, null);
+	}
+
+	/** Full Termux-userland shell for bridge commands with full=true. Still blocks su/pm/am. */
+	public static JSONObject runFull(Context context, String rawCommand) {
+		File home = ForgeUserland.getHome(context);
+		String cmd = rawCommand == null ? "" : rawCommand.trim();
+		JSONObject res = new JSONObject();
+		try {
+			res.put("cmd", cmd);
+			res.put("cwd", home.getAbsolutePath());
+			res.put("userland", ForgeUserland.isInstalled(context));
+		} catch (Exception ignored) {
+		}
+		if (cmd.isEmpty()) return fail(res, "empty command");
+		if (cmd.length() > MAX_CMD_LEN) return fail(res, "command too long (max 4096 chars)");
+		if (containsBlockedWords(cmd)) return fail(res, "blocked command (su / pm / am / system paths)");
+		if (!ForgeUserland.isInstalled(context)) return fail(res, "Termux userland not installed yet — open TERM in the app");
+		File bash = new File(ForgeUserland.getPrefix(context), "bin/bash");
+		try {
+			return runShell(res, home, "'" + bash.getAbsolutePath() + "' -lc " + quote(cmd),
+					ForgeUserland.buildEnv(context));
+		} catch (Exception e) {
+			return fail(res, "shell launch failed: " + e.getMessage());
+		}
+	}
+
+	private static JSONObject runShell(JSONObject res, File canonicalRoot, String command, String[] env) {
 		ProcessBuilder pb = new ProcessBuilder("/system/bin/sh", "-c", command);
 		pb.directory(canonicalRoot);
 		pb.environment().clear();
-		pb.environment().put("PATH", "/system/bin:/vendor/bin");
-		pb.environment().put("HOME", canonicalRoot.getAbsolutePath());
-		pb.environment().put("TMPDIR", canonicalRoot.getAbsolutePath());
+		if (env != null) {
+			for (String e : env) {
+				int eq = e.indexOf('=');
+				if (eq > 0) pb.environment().put(e.substring(0, eq), e.substring(eq + 1));
+			}
+		} else {
+			pb.environment().put("PATH", "/system/bin:/vendor/bin");
+			pb.environment().put("HOME", canonicalRoot.getAbsolutePath());
+			pb.environment().put("TMPDIR", canonicalRoot.getAbsolutePath());
+		}
 		Process p = null;
 		try {
 			p = pb.start();
